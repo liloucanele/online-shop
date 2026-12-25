@@ -551,6 +551,8 @@ function queryOrders(phone) {
 
   const matchedOrders = [];
   for (let i = 0; i < rows.length; i++) {
+    // 個資保護：超過半年的訂單不回傳給前台（封存分頁 Orders_封存 前台本來就讀不到）
+    if (isOrderBeyondRetention_(idxLastUpdate !== -1 ? rows[i][idxLastUpdate] : "", idxDate !== -1 ? rows[i][idxDate] : "", idxTimestamp !== -1 ? rows[i][idxTimestamp] : "")) continue;
     matchedOrders.push({
         id: idxId !== -1 ? rows[i][idxId].toString().trim().replace(/^\'/, "") : "",
         orderDate: idxTimestamp !== -1 ? rows[i][idxTimestamp].toString().trim() : "",
@@ -596,7 +598,7 @@ function doGet(e) {
     if (action === "diag") {
       let github = "ok";
       try { const c = githubConfig_(); github = "ok（" + c.repo + "／" + c.branch + "）"; } catch (err) { github = err.message; }
-      return jsonOutput({ status: "success", codeVersion: "2026-11-25-unlimited-stock", scriptId: ScriptApp.getScriptId(), github: github });
+      return jsonOutput({ status: "success", codeVersion: "2026-12-25-order-retention", scriptId: ScriptApp.getScriptId(), github: github });
     }
     if (action === "adminLogin") return jsonOutput({ status: "error", message: "後台已更新，請重新整理後台頁面再登入。" });
     if (action === "adminGetAll") return jsonOutput(adminGetAll_(e.parameter.token));
@@ -1116,6 +1118,7 @@ function adminGetRevenueSettings_(ss) {
 
 function adminGetAll_(token) {
   adminRequire_(token);
+  archiveOldOrdersDailyOnce_(); // 每天第一次載入後台時，把完成／取消滿半年的訂單搬到封存分頁
   const ss = SpreadsheetApp.openById(GLOBAL_SPREADSHEET_ID);
   
   ensureCategoriesSheet_(ss);
